@@ -1,0 +1,48 @@
+{
+  "model": "Qwen3.8-27B-FP8",
+  "hardware": "AMD Instinct MI300X VF (gfx942, 192 GB HBM3)",
+  "benches": {
+    "bench_16384_512_c1": {
+      "output_throughput": 100.31,
+      "total_token_throughput": 3320.33,
+      "mean_ttft_ms": 2675.63,
+      "mean_tpot_ms": 4.75,
+      "median_tpot_ms": 4.42,
+      "p99_tpot_ms": 6.02,
+      "mean_itl_ms": 15.44,
+      "median_itl_ms": 15.31,
+      "p99_itl_ms": 17.17,
+      "mean_e2el_ms": 5103.84
+    },
+    "bench_16384_512_c8": {
+      "output_throughput": 165.24,
+      "total_token_throughput": 5469.87,
+      "mean_ttft_ms": 14026.1,
+      "mean_tpot_ms": 19.74,
+      "median_tpot_ms": 20.28,
+      "p99_tpot_ms": 34.26,
+      "mean_itl_ms": 63.33,
+      "median_itl_ms": 22.55,
+      "p99_itl_ms": 2448.65,
+      "mean_e2el_ms": 24112.15
+    },
+    "bench_16384_512_c32": {
+      "output_throughput": 186.44,
+      "total_token_throughput": 6171.71,
+      "mean_ttft_ms": 43111.21,
+      "mean_tpot_ms": 85.66,
+      "median_tpot_ms": 85.2,
+      "p99_tpot_ms": 157.43,
+      "mean_itl_ms": 284.28,
+      "median_itl_ms": 48.71,
+      "p99_itl_ms": 2471.01,
+      "mean_e2el_ms": 86881.63
+    }
+  },
+  "gpqa_sec": 168.46,
+  "gsm8k_sec": 225.54,
+  "scores": {
+    "gpqa_diamond": 0.5909,
+    "gsm8k": 0.9704
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "model": "Qwen3.8-27B-FP8",
+  "hardware": "AMD Instinct MI300X VF (gfx942, 192 GB HBM3)",
+  "engine": "vLLM v0.32.0 (ROCm) + TRITON_ATTN + aiter_flydsl + MTP=3",
+  "eval_protocol": "evalscope, enable_thinking=false, temperature=0.0",
+  "baseline": {
+    "gpqa_sec": 172.75,
+    "gsm8k_sec": 231.91,
+    "scores": {
+      "gpqa_diamond": 0.601,
+      "gsm8k": 0.9712
+    }
+  },
+  "optimized": {
+    "gpqa_sec": 168.46,
+    "gsm8k_sec": 225.54,
+    "scores": {
+      "gpqa_diamond": 0.5909,
+      "gsm8k": 0.9704
+    }
+  }
+}
