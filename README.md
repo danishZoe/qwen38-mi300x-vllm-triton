@@ -1,18 +1,21 @@
-# Qwen3.8-27B-FP8 on MI300X + vLLM v0.32.0（纯 Triton MTP=3 解码算子加速）
+# Qwen3.8-27B-FP8 on MI300X + vLLM v0.32.0（纯 Triton L1 算子优化 & L2 算子融合）
 
-> 本仓库提供面向 AMD Instinct MI300X (`gfx942`) 上 `vLLM v0.32.0` 部署 `Qwen3.8-27B-FP8`（`TRITON_ATTN + aiter_flydsl + MTP=3`）的纯 Triton (`@triton.jit`) 解码算子运行时 Hook、严格算子单元测试套件、一键启动/压测/精度脚本，以及 `16K` 长上下文 `C=1 / C=8 / C=32` 端到端实测基准数据。
+> 本仓库面向 AMD Instinct MI300X (`gfx942`) 上 `vLLM v0.32.0` 部署 `Qwen3.8-27B-FP8`（`TRITON_ATTN + aiter_flydsl + MTP=3`），主要提供两项纯 Triton (`@triton.jit`) 解码优化实现：**L1 算子优化**（3D Split-KV PagedAttention `MTP=3`）与 **L2 算子融合**（Gated DeltaNet `MTP=3` 融合解码），并配套运行期无侵入 Hook、算子单元测试、一键启动/压测/精度脚本，以及 `16K` 长上下文 `C=1 / C=8 / C=32` 端到端实测基准数据。
 
 ---
 
 ## 1. 简介
 
-本仓库通过运行期 `PYTHONPATH` 无侵入注入 [hook/sitecustomize.py](hook/sitecustomize.py)，为 `Qwen3.8-27B-FP8` 在 `MTP=3`（`T=4`）解码阶段的 Full Attention 与 Gated DeltaNet (GDN) 提供纯 Triton 实现，开箱即用：
+本仓库通过运行期 `PYTHONPATH` 无侵入注入 [hook/sitecustomize.py](hook/sitecustomize.py)，为 `Qwen3.8-27B-FP8` 在 `MTP=3`（`T=4`）解码阶段加入以下两项纯 Triton 实现，开箱即用：
+
+* **L1 算子优化**（[kernels/triton_attn_3d_mtp.py](kernels/triton_attn_3d_mtp.py)）：Full Attention `TRITON_ATTN` 3D Split-KV `MTP=3` 纯 Triton PagedAttention 解码优化内核。
+* **L2 算子融合**（[kernels/triton_gdn_mtp3.py](kernels/triton_gdn_mtp3.py)）：`Qwen` Gated DeltaNet `MTP=3` 纯 Triton 融合解码内核。
 
 | 仓库目录 | 说明 |
 | --- | --- |
-| [hook/sitecustomize.py](hook/sitecustomize.py) | `vLLM` 无侵入运行时注入入口（默认开启，支持环境变量独立开关与自动回退） |
-| [kernels/triton_attn_3d_mtp.py](kernels/triton_attn_3d_mtp.py) | `TRITON_ATTN` 3D Split-KV `MTP=3` 纯 Triton PagedAttention 内核 |
-| [kernels/triton_gdn_mtp3.py](kernels/triton_gdn_mtp3.py) | `Qwen` Gated DeltaNet `MTP=3` 纯 Triton 融合解码内核 |
+| [hook/sitecustomize.py](hook/sitecustomize.py) | `vLLM` 无侵入运行时注入入口（默认同时开启 L1 与 L2，支持环境变量独立开关与自动回退） |
+| [kernels/triton_attn_3d_mtp.py](kernels/triton_attn_3d_mtp.py) | **L1 算子优化**：`TRITON_ATTN` 3D Split-KV `MTP=3` 纯 Triton PagedAttention 内核 |
+| [kernels/triton_gdn_mtp3.py](kernels/triton_gdn_mtp3.py) | **L2 算子融合**：`Qwen` Gated DeltaNet `MTP=3` 纯 Triton 融合解码内核 |
 | [tests/verify_amd_accept.py](tests/verify_amd_accept.py) | AMD `ROCm/aiter` `checkAllclose` + `vLLM` Pure-PyTorch FP32 算子单元测试套件 |
 | [bench/](bench/) | 实测 `16384/512` `C=1 / C=8 / C=32` 原始 `vllm bench serve` JSON 与对照汇总 |
 | [accuracy/](accuracy/) | `GSM8K` 与 `GPQA-Diamond` 整机生成精度对照汇总 |
@@ -33,11 +36,11 @@
 ## 3. 适用范围与运行开关
 
 * **环境变量开关**（默认全部开启，`0` 为关闭并回退原生路径）：
-  * `VLLM_ATTN_3D_MTP_TRITON=1`：开启 `TRITON_ATTN` 3D Split-KV `MTP=3` 纯 Triton 内核
-  * `VLLM_GDN_MTP_TRITON_FUSE=1`：开启 GDN `MTP=3` 纯 Triton 融合内核
+  * `VLLM_ATTN_3D_MTP_TRITON=1`：开启 **L1 算子优化**（`TRITON_ATTN` 3D Split-KV `MTP=3`）
+  * `VLLM_GDN_MTP_TRITON_FUSE=1`：开启 **L2 算子融合**（GDN `MTP=3` 融合内核）
 * **激活条件**：
-  * Attention 核：因果注意力、`HEAD_DIM=256`、`block_size` 为 `16` 的倍数（覆盖 `16` / `800`）、`2 <= max_seqlen_q <= 4`、`1 <= num_seqs <= 64`、`bfloat16` 无额外量化/滑窗/softcap。
-  * GDN 核：`T=4`、`K=V=128`、`conv_kernel_size=4`、`silu` 激活及 `num_spec_decodes > 0` 的纯解码步。
+  * L1 算子优化：因果注意力、`HEAD_DIM=256`、`block_size` 为 `16` 的倍数（覆盖 `16` / `800`）、`2 <= max_seqlen_q <= 4`、`1 <= num_seqs <= 64`、`bfloat16` 无额外量化/滑窗/softcap。
+  * L2 算子融合：`T=4`、`K=V=128`、`conv_kernel_size=4`、`silu` 激活及 `num_spec_decodes > 0` 的纯解码步。
   * Mixed Prefill 步或超出上述边界时，[hook/sitecustomize.py](hook/sitecustomize.py) 会自动无缝回退至 `vLLM` 原生实现。
 
 ---
