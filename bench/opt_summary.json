@@ -2,47 +2,101 @@
   "model": "Qwen3.8-27B-FP8",
   "hardware": "AMD Instinct MI300X VF (gfx942, 192 GB HBM3)",
   "benches": {
-    "bench_16384_512_c1": {
-      "output_throughput": 100.31,
-      "total_token_throughput": 3320.33,
-      "mean_ttft_ms": 2675.63,
-      "mean_tpot_ms": 4.75,
-      "median_tpot_ms": 4.42,
-      "p99_tpot_ms": 6.02,
-      "mean_itl_ms": 15.44,
-      "median_itl_ms": 15.31,
-      "p99_itl_ms": 17.17,
-      "mean_e2el_ms": 5103.84
+    "bench_4096_1024_c1": {
+      "base_output_tps": 172.55,
+      "opt_output_tps": 198.19,
+      "base_median_tpot_ms": 5.19,
+      "opt_median_tpot_ms": 4.51,
+      "base_mean_tpot_ms": 5.37,
+      "opt_mean_tpot_ms": 4.62,
+      "base_median_itl_ms": 19.13,
+      "opt_median_itl_ms": 14.76,
+      "base_mean_ttft_ms": 441.08,
+      "opt_mean_ttft_ms": 441.06
     },
-    "bench_16384_512_c8": {
-      "output_throughput": 165.24,
-      "total_token_throughput": 5469.87,
-      "mean_ttft_ms": 14026.1,
-      "mean_tpot_ms": 19.74,
-      "median_tpot_ms": 20.28,
-      "p99_tpot_ms": 34.26,
-      "mean_itl_ms": 63.33,
-      "median_itl_ms": 22.55,
-      "p99_itl_ms": 2448.65,
-      "mean_e2el_ms": 24112.15
+    "bench_4096_1024_c8": {
+      "base_output_tps": 668.37,
+      "opt_output_tps": 817.73,
+      "base_median_tpot_ms": 10.07,
+      "opt_median_tpot_ms": 8.34,
+      "base_mean_tpot_ms": 10.12,
+      "opt_mean_tpot_ms": 8.37,
+      "base_median_itl_ms": 24.92,
+      "opt_median_itl_ms": 19.79,
+      "base_mean_ttft_ms": 1117.92,
+      "opt_mean_ttft_ms": 1216.87
     },
-    "bench_16384_512_c32": {
-      "output_throughput": 186.44,
-      "total_token_throughput": 6171.71,
-      "mean_ttft_ms": 43111.21,
-      "mean_tpot_ms": 85.66,
-      "median_tpot_ms": 85.2,
-      "p99_tpot_ms": 157.43,
-      "mean_itl_ms": 284.28,
-      "median_itl_ms": 48.71,
-      "p99_itl_ms": 2471.01,
-      "mean_e2el_ms": 86881.63
+    "bench_4096_1024_c32": {
+      "base_output_tps": 1140.46,
+      "opt_output_tps": 1210.64,
+      "base_median_tpot_ms": 22.85,
+      "opt_median_tpot_ms": 21.39,
+      "base_mean_tpot_ms": 23.34,
+      "opt_mean_tpot_ms": 22.11,
+      "base_median_itl_ms": 43.41,
+      "opt_median_itl_ms": 37.79,
+      "base_mean_ttft_ms": 3169.43,
+      "opt_mean_ttft_ms": 3337.52
+    },
+    "bench_4096_1024_c64": {
+      "base_output_tps": 1322.59,
+      "opt_output_tps": 1354.4,
+      "base_median_tpot_ms": 37.71,
+      "opt_median_tpot_ms": 35.88,
+      "base_mean_tpot_ms": 38.3,
+      "opt_mean_tpot_ms": 37.54,
+      "base_median_itl_ms": 66.0,
+      "opt_median_itl_ms": 61.82,
+      "base_mean_ttft_ms": 8109.75,
+      "opt_mean_ttft_ms": 8044.55
+    },
+    "bench_16384_1024_c1": {
+      "base_output_tps": 87.6,
+      "opt_output_tps": 142.18,
+      "base_median_tpot_ms": 8.74,
+      "opt_median_tpot_ms": 4.3,
+      "base_mean_tpot_ms": 8.93,
+      "opt_mean_tpot_ms": 4.55,
+      "base_median_itl_ms": 31.02,
+      "opt_median_itl_ms": 15.23,
+      "base_mean_ttft_ms": 2549.6,
+      "opt_mean_ttft_ms": 2549.93
+    },
+    "bench_16384_1024_c8": {
+      "base_output_tps": 239.61,
+      "opt_output_tps": 290.88,
+      "base_median_tpot_ms": 21.46,
+      "opt_median_tpot_ms": 17.18,
+      "base_mean_tpot_ms": 23.49,
+      "opt_mean_tpot_ms": 18.15,
+      "base_median_itl_ms": 37.09,
+      "opt_median_itl_ms": 22.56,
+      "base_mean_ttft_ms": 8162.75,
+      "opt_mean_ttft_ms": 8281.47
+    },
+    "bench_16384_1024_c32": {
+      "base_output_tps": 322.4,
+      "opt_output_tps": 340.52,
+      "base_median_tpot_ms": 68.66,
+      "opt_median_tpot_ms": 64.36,
+      "base_mean_tpot_ms": 73.02,
+      "opt_mean_tpot_ms": 68.18,
+      "base_median_itl_ms": 66.18,
+      "opt_median_itl_ms": 49.16,
+      "base_mean_ttft_ms": 24110.59,
+      "opt_mean_ttft_ms": 24524.64
+    },
+    "bench_16384_1024_c64": {
+      "base_output_tps": 342.42,
+      "opt_output_tps": 352.25,
+      "base_median_tpot_ms": 141.09,
+      "opt_median_tpot_ms": 142.98,
+      "base_mean_tpot_ms": 139.58,
+      "opt_mean_tpot_ms": 135.66,
+      "base_median_itl_ms": 100.74,
+      "opt_median_itl_ms": 84.82,
+      "base_mean_ttft_ms": 44563.23,
+      "opt_mean_ttft_ms": 44987.43
     }
-  },
-  "gpqa_sec": 168.46,
-  "gsm8k_sec": 225.54,
-  "scores": {
-    "gpqa_diamond": 0.5909,
-    "gsm8k": 0.9704
   }
 }

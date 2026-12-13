@@ -13,7 +13,16 @@ for _ in 1 2; do
     -d "{\"model\":\"${MODEL_NAME}\",\"messages\":[{\"role\":\"user\",\"content\":\"What is 17 + 25?\"}],\"temperature\":0.0,\"max_tokens\":64,\"chat_template_kwargs\":{\"enable_thinking\":false}}" >/dev/null
 done
 
-bash "$REPO_DIR/scripts/run_bench_client.sh" 16384 512 1 4 "$OUT_DIR"
-bash "$REPO_DIR/scripts/run_bench_client.sh" 16384 512 8 8 "$OUT_DIR"
-bash "$REPO_DIR/scripts/run_bench_client.sh" 16384 512 32 32 "$OUT_DIR"
+# 4K / 1K steady-state
+bash "$REPO_DIR/scripts/run_bench_client.sh" 4096 1024 1 4 "$OUT_DIR"
+bash "$REPO_DIR/scripts/run_bench_client.sh" 4096 1024 8 32 "$OUT_DIR"
+bash "$REPO_DIR/scripts/run_bench_client.sh" 4096 1024 32 96 "$OUT_DIR"
+bash "$REPO_DIR/scripts/run_bench_client.sh" 4096 1024 64 128 "$OUT_DIR"
+
+# 16K / 1K steady-state
+bash "$REPO_DIR/scripts/run_bench_client.sh" 16384 1024 1 4 "$OUT_DIR"
+bash "$REPO_DIR/scripts/run_bench_client.sh" 16384 1024 8 16 "$OUT_DIR"
+bash "$REPO_DIR/scripts/run_bench_client.sh" 16384 1024 32 64 "$OUT_DIR"
+bash "$REPO_DIR/scripts/run_bench_client.sh" 16384 1024 64 128 "$OUT_DIR"
+
 python3 "$REPO_DIR/scripts/parse_bench_summary.py" "$OUT_DIR"

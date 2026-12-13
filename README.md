@@ -1,6 +1,6 @@
 # Qwen3.8-27B-FP8 on MI300X + vLLM v0.32.0（纯 Triton L1 算子优化 & L2 算子融合）
 
-> 本仓库面向 AMD Instinct MI300X (`gfx942`) 上 `vLLM v0.32.0` 部署 `Qwen3.8-27B-FP8`（`TRITON_ATTN + aiter_flydsl + MTP=3`），主要提供两项纯 Triton (`@triton.jit`) 解码优化实现：**L1 算子优化**（3D Split-KV PagedAttention `MTP=3`）与 **L2 算子融合**（Gated DeltaNet `MTP=3` 融合解码），并配套运行期无侵入 Hook、算子单元测试、一键启动/压测/精度脚本，以及 `16K` 长上下文 `C=1 / C=8 / C=32` 端到端实测基准数据。
+> 本仓库面向 AMD Instinct MI300X (`gfx942`) 上 `vLLM v0.32.0` 部署 `Qwen3.8-27B-FP8`（`TRITON_ATTN + aiter_flydsl + MTP=3`），主要提供两项纯 Triton (`@triton.jit`) 解码优化实现：**L1 算子优化**（3D Split-KV PagedAttention `MTP=3`）与 **L2 算子融合**（Gated DeltaNet `MTP=3` 融合解码），并配套运行期无侵入 Hook、算子单元测试、一键启动/压测/精度脚本，以及 `4K/1K` 与 `16K/1K`（`C=1 / 8 / 32 / 64`）稳态实测基准数据。
 
 ---
 
@@ -17,7 +17,7 @@
 | [kernels/triton_attn_3d_mtp.py](kernels/triton_attn_3d_mtp.py) | **L1 算子优化**：`TRITON_ATTN` 3D Split-KV `MTP=3` 纯 Triton PagedAttention 内核 |
 | [kernels/triton_gdn_mtp3.py](kernels/triton_gdn_mtp3.py) | **L2 算子融合**：`Qwen` Gated DeltaNet `MTP=3` 纯 Triton 融合解码内核 |
 | [tests/verify_amd_accept.py](tests/verify_amd_accept.py) | AMD `ROCm/aiter` `checkAllclose` + `vLLM` Pure-PyTorch FP32 算子单元测试套件 |
-| [bench/](bench/) | 实测 `16384/512` `C=1 / C=8 / C=32` 原始 `vllm bench serve` JSON 与对照汇总 |
+| [bench/](bench/) | 实测 `4096/1024` 与 `16384/1024`（`C=1 / 8 / 32 / 64`）原始 `vllm bench serve` JSON 与汇总 |
 | [accuracy/](accuracy/) | `GSM8K` 与 `GPQA-Diamond` 整机生成精度对照汇总 |
 
 ---
@@ -96,32 +96,52 @@ bash eval.sh gpqa_diamond gsm8k
 
 ---
 
-## 7. 性能参考（`16384 / 512`，`Qwen3.8-27B-FP8` on MI300X）
+## 7. 性能参考（`4K/1K` 与 `16K/1K` 稳态，`Qwen3.8-27B-FP8` on MI300X）
 
 ### 7.1 一键复现
 
 ```bash
-bash bench.sh            # 测试本仓库优化版在 C=1 / C=8 / C=32 下的端到端性能
-bash bench_baseline.sh   # 自动切换关闭 Hook 跑原生路径对照
+bash bench.sh            # 测试开启 L1 + L2 后的 4K/1K 与 16K/1K (C=1 / 8 / 32 / 64)
+bash bench_baseline.sh   # 自动切换关闭 Hook 跑原生 vLLM 基线对照
 ```
 
 ### 7.2 实测对比结果（已归档原始 `vllm bench serve` JSON）
 
-> 测试口径：`dataset=random, input_len=16384, output_len=512, ignore_eos, temperature=0, --no-enable-prefix-caching`。
+> 测试口径：`dataset=random, random_range_ratio=0.0, ignore_eos, temperature=0, --no-enable-prefix-caching`。基线组完全关闭 Hook（`VLLM_ATTN_3D_MTP_TRITON=0`, `VLLM_GDN_MTP_TRITON_FUSE=0`，纯原生 `vLLM v0.32.0`）。
 
-| 并发档位 | 指标 | 基线对照 | 本仓库版本 | 相对变化 | 原始证据 |
+#### 场景 A：`4096 / 1024`（稳态连续批处理）
+
+| 并发 (`N`) | 指标 | 基线（原生 vLLM） | 本仓库（`L1 + L2`） | 相对变化 | 原始证据 |
 | --- | --- | ---: | ---: | --- | --- |
-| **`16K / C=1`** (`N=4`) | **`Median ITL`** | `29.84 ms` | **`15.31 ms`** | **`1.95×` (`-48.7%`)** | [base](bench/base_c1_16384_512.json) · [opt](bench/opt_c1_16384_512.json) |
-| | **`Mean TPOT`** | `8.87 ms` | **`4.75 ms`** | **`1.87×` (`-46.4%`)** | |
-| | **`Median TPOT`** | `8.64 ms` | **`4.42 ms`** | **`1.95×` (`-48.8%`)** | |
-| | **输出吞吐** | `71.14 tok/s` | **`100.31 tok/s`** | **`+41.0%`** | |
-| | **`Mean E2EL`** | `7196.54 ms` | **`5103.84 ms`** | **`-29.1%`** | |
-| **`16K / C=8`** (`N=8`) | **`Median ITL`** | `35.74 ms` | **`22.55 ms`** | **`1.59×` (`-36.9%`)** | [base](bench/base_c8_16384_512.json) · [opt](bench/opt_c8_16384_512.json) |
-| | **`Mean TPOT`** | `23.61 ms` | **`19.74 ms`** | **`1.20×` (`-16.4%`)** | |
-| | **输出吞吐** | `147.48 tok/s` | **`165.24 tok/s`** | **`+12.0%`** | |
-| **`16K / C=32`** (`N=32`) | **`Median ITL`** | `64.01 ms` | **`48.71 ms`** | **`1.31×` (`-23.9%`)** | [base](bench/base_c32_16384_512.json) · [opt](bench/opt_c32_16384_512.json) |
-| | **`Mean TPOT`** | `89.86 ms` | **`85.66 ms`** | **`-4.7%`** | |
-| | **输出吞吐** | `175.95 tok/s` | **`186.44 tok/s`** | **`+6.0%`** | |
+| **`C=1`** (`N=4`) | **输出吞吐** | `172.55 tok/s` | **`198.19 tok/s`** | **`+14.9%`** | [base](bench/base_4096_1024_c1.json) · [opt](bench/opt_4096_1024_c1.json) |
+| | **`Median TPOT`** | `5.19 ms` | **`4.51 ms`** | **`1.15×` (`-13.1%`)** | |
+| | **`Median ITL`** | `19.13 ms` | **`14.76 ms`** | **`1.30×` (`-22.9%`)** | |
+| **`C=8`** (`N=32`) | **输出吞吐** | `668.37 tok/s` | **`817.73 tok/s`** | **`+22.3%`** | [base](bench/base_4096_1024_c8.json) · [opt](bench/opt_4096_1024_c8.json) |
+| | **`Median TPOT`** | `10.07 ms` | **`8.34 ms`** | **`1.21×` (`-17.1%`)** | |
+| | **`Median ITL`** | `24.92 ms` | **`19.79 ms`** | **`1.26×` (`-20.6%`)** | |
+| **`C=32`** (`N=96`) | **输出吞吐** | `1140.46 tok/s` | **`1210.64 tok/s`** | **`+6.2%`** | [base](bench/base_4096_1024_c32.json) · [opt](bench/opt_4096_1024_c32.json) |
+| | **`Median TPOT`** | `22.85 ms` | **`21.39 ms`** | **`1.07×` (`-6.4%`)** | |
+| | **`Median ITL`** | `43.41 ms` | **`37.79 ms`** | **`1.15×` (`-12.9%`)** | |
+| **`C=64`** (`N=128`) | **输出吞吐** | `1322.59 tok/s` | **`1354.40 tok/s`** | **`+2.4%`** | [base](bench/base_4096_1024_c64.json) · [opt](bench/opt_4096_1024_c64.json) |
+| | **`Median TPOT`** | `37.71 ms` | **`35.88 ms`** | **`1.05×` (`-4.9%`)** | |
+| | **`Median ITL`** | `66.00 ms` | **`61.82 ms`** | **`1.07×` (`-6.3%`)** | |
+
+#### 场景 B：`16384 / 1024`（长上下文稳态）
+
+| 并发 (`N`) | 指标 | 基线（原生 vLLM） | 本仓库（`L1 + L2`） | 相对变化 | 原始证据 |
+| --- | --- | ---: | ---: | --- | --- |
+| **`C=1`** (`N=4`) | **输出吞吐** | `87.60 tok/s` | **`142.18 tok/s`** | **`+62.3%`** | [base](bench/base_16384_1024_c1.json) · [opt](bench/opt_16384_1024_c1.json) |
+| | **`Median TPOT`** | `8.74 ms` | **`4.30 ms`** | **`2.03×` (`-50.8%`)** | |
+| | **`Median ITL`** | `31.02 ms` | **`15.23 ms`** | **`2.04×` (`-50.9%`)** | |
+| **`C=8`** (`N=16`) | **输出吞吐** | `239.61 tok/s` | **`290.88 tok/s`** | **`+21.4%`** | [base](bench/base_16384_1024_c8.json) · [opt](bench/opt_16384_1024_c8.json) |
+| | **`Median TPOT`** | `21.46 ms` | **`17.18 ms`** | **`1.25×` (`-19.9%`)** | |
+| | **`Median ITL`** | `37.09 ms` | **`22.56 ms`** | **`1.64×` (`-39.2%`)** | |
+| **`C=32`** (`N=64`) | **输出吞吐** | `322.40 tok/s` | **`340.52 tok/s`** | **`+5.6%`** | [base](bench/base_16384_1024_c32.json) · [opt](bench/opt_16384_1024_c32.json) |
+| | **`Median TPOT`** | `68.66 ms` | **`64.36 ms`** | **`1.07×` (`-6.3%`)** | |
+| | **`Median ITL`** | `66.18 ms` | **`49.16 ms`** | **`1.35×` (`-25.7%`)** | |
+| **`C=64`** (`N=128`) | **输出吞吐** | `342.42 tok/s` | **`352.25 tok/s`** | **`+2.9%`** | [base](bench/base_16384_1024_c64.json) · [opt](bench/opt_16384_1024_c64.json) |
+| | **`Mean TPOT`** | `139.58 ms` | **`135.66 ms`** | **`-2.8%`** | |
+| | **`Median ITL`** | `100.74 ms` | **`84.82 ms`** | **`1.19×` (`-15.8%`)** | |
 
 ---
 
